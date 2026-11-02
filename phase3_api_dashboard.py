@@ -1,6 +1,3 @@
-"""
-PHASE 3: Geopolitical Conflict Predictor - Refined Dashboard + API
-"""
 import numpy as np
 import pandas as pd
 import joblib
@@ -12,11 +9,15 @@ from sklearn.metrics import confusion_matrix
 import warnings
 warnings.filterwarnings('ignore')
 
+# Required so joblib can unpickle the PyTorch-based TorchClassifierWrapper
+import dl_models  # noqa: F401
+
 @st.cache_data
 def load_models_and_fix_data():
-    # Load Phase 2 models
+    # Load Phase 2 Deep Learning models
     best_model = joblib.load('best_conflict_model.pkl')
     results = joblib.load('all_models.pkl')
+    best_name = joblib.load('best_model_name.pkl') if __import__('os').path.exists('best_model_name.pkl') else 'DeepMLP'
     
     # Load raw Phase 1 data and recreate ALL features
     df = pd.read_csv('processed_data.csv')
@@ -42,11 +43,11 @@ def load_models_and_fix_data():
     df['conflict_history_5y'] = pd.to_numeric(df.get('conflict_history_5y', 0), errors='coerce').fillna(0)
     df['has_cow_war_year'] = pd.to_numeric(df.get('has_cow_war_year', 0), errors='coerce').fillna(0)
     
-    return best_model, results, df
+    return best_model, results, df, best_name
 
 def predict_conflict(features_dict):
     """Production prediction API"""
-    best_model, _, _ = load_models_and_fix_data()
+    best_model, _, _, _ = load_models_and_fix_data()
     features = [features_dict.get(f, 0) for f in [
         'any_ethnic_issue', 'any_geo_issue', 'any_ideology_issue', 
         'any_religion_issue', 'conflict_history_5y', 'has_cow_war_year'
@@ -270,7 +271,7 @@ def main():
     st.markdown('<p class="sub-header">Advanced predictive analytics for geopolitical unrest, driven by UCDP/COW data.</p>', unsafe_allow_html=True)
     st.markdown("---")
     
-    best_model, results, df = load_models_and_fix_data()
+    best_model, results, df, best_dl_name = load_models_and_fix_data()
     
     # Init session state if needed
     if "any_ethnic" not in st.session_state:
@@ -412,7 +413,7 @@ def main():
                 'Algorithm': name,
                 'Test AUC Score': res['auc'],
                 'Cross-Val AUC': res['cv_auc'],
-                'Production': 'ACTIVE' if name == 'RandomForest' else 'STANDBY'
+                'Production': 'ACTIVE' if name == best_dl_name else 'STANDBY'
             })
         ldf = pd.DataFrame(leaderboard).sort_values('Test AUC Score', ascending=False)
         st.dataframe(ldf.style.format({'Test AUC Score': '{:.3f}', 'Cross-Val AUC': '{:.3f}'}), use_container_width=True, hide_index=True)
